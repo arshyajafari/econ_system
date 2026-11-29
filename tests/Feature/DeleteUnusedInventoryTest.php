@@ -242,7 +242,7 @@ class DeleteUnusedInventoryTest extends TestCase
             'employee_id' => \App\Models\Employee::query()->findOrFail($employeeId)->public_id,
             'inventory_batch_id' => $batch->public_id,
             'quantity' => 3,
-        ]);
+        ], $user);
 
         $this->assertSame($inventoryId, $result->id);
         $this->assertDatabaseHas('scientific_visitor_inventories', [
