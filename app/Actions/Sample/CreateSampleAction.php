@@ -84,19 +84,24 @@ class CreateSampleAction
                     ->where('public_id', $data['product_id'])
                     ->firstOrFail();
 
-                if ($user->hasRole('scientific visitor')) {
+                if ($user->hasAnyRole(['scientific visitor', 'admin'])) {
                     $inventory = ScientificVisitorInventory::query()
                         ->where('employee_id', $employee->id)
                         ->where('product_id', $product->id)
                         ->lockForUpdate()
                         ->first();
 
-                    if (!$inventory || $inventory->available_quantity < $quantity) {
-                        throw new BusinessRuleException('موجودی این محصول برای ثبت نمونه کافی نیست.');
-                    }
+                    // Admins may use the scientific-inventory workflow without being
+                    // converted to the scientific-visitor role. If an admin has an
+                    // allocated ledger for this product, sample creation must consume it.
+                    if ($user->hasRole('scientific visitor') || $inventory) {
+                        if (!$inventory || $inventory->available_quantity < $quantity) {
+                            throw new BusinessRuleException('موجودی این محصول برای ثبت نمونه کافی نیست.');
+                        }
 
-                    app(\App\Actions\ScientificVisitorInventory\AdjustScientificVisitorInventoryUsageAction::class)
-                        ->execute($inventory, $quantity);
+                        app(\App\Actions\ScientificVisitorInventory\AdjustScientificVisitorInventoryUsageAction::class)
+                            ->execute($inventory, $quantity);
+                    }
                 }
 
                 // Soft-deleted rows still occupy the unique visit/product key.
