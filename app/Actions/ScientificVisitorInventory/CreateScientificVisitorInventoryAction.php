@@ -19,7 +19,7 @@ class CreateScientificVisitorInventoryAction
             $receivedAt = isset($data['received_at']) ? Carbon::parse($data['received_at'])->startOfDay() : now();
             $employee = Employee::query()
                 ->where('public_id', $data['employee_id'])
-                ->whereHas('user', fn ($q) => $q->role('scientific visitor'))
+                ->whereHas('user', fn ($q) => $q->whereHas('roles', fn ($roles) => $roles->whereIn('name', ['scientific visitor', 'admin'])))
                 ->firstOrFail();
 
             $batch = InventoryBatch::query()
