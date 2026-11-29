@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Actions\ScientificVisitorInventory\CreateScientificVisitorInventoryAction;
 use App\Actions\Visit\CancelVisitAction;
+use App\Actions\Visit\CreateVisitWithSampleAction;
 use App\Actions\Visit\DeleteVisitAction;
 use App\Actions\Visit\ReleaseVisitSamplesInventoryAction;
 use App\Models\Visit;
@@ -85,7 +87,60 @@ class VisitInventoryReconciliationTest extends TestCase
         ]);
     }
 
-    private function createScientificVisitorVisit(): array
+    public function test_admin_can_receive_scientific_inventory_without_becoming_a_scientific_visitor(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+
+        app(CreateScientificVisitorInventoryAction::class)->execute([
+            'employee_id' => $ids['employee_public_id'],
+            'inventory_batch_id' => $ids['batch_public_id'],
+            'quantity' => 1,
+            'received_at' => now()->toDateString(),
+            'description' => 'Admin scientific inventory test',
+        ]);
+
+        $this->assertDatabaseHas('scientific_visitor_inventories', [
+            'id' => $ids['inventory_id'],
+            'received_quantity' => 6,
+            'used_quantity' => 2,
+        ]);
+        $this->assertDatabaseHas('inventory_batches', [
+            'id' => $ids['batch_id'],
+            'quantity' => 9,
+        ]);
+    }
+
+    public function test_admin_sample_visit_consumes_the_admins_allocated_inventory(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+        $user = User::query()->findOrFail($ids['user_id']);
+
+        $visit = app(CreateVisitWithSampleAction::class)->execute([
+            'doctor_id' => $ids['doctor_public_id'],
+            'visit_date' => now()->format('Y-m-d H:i:s'),
+            'purpose' => 'Admin sample visit test',
+            'product_id' => $ids['product_public_id'],
+            'quantity' => 1,
+            'sample_client_operation_id' => 'admin-sample-' . Str::lower(Str::random(12)),
+        ], $user);
+
+        $this->assertDatabaseHas('scientific_visitor_inventories', [
+            'id' => $ids['inventory_id'],
+            'received_quantity' => 5,
+            'used_quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('scientific_visitor_inventory_transfers', [
+            'id' => $ids['transfer_id'],
+            'used_quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('samples', [
+            'visit_id' => $visit->id,
+            'product_id' => $ids['product_id'],
+            'quantity' => 1,
+        ]);
+    }
+
+    private function createScientificVisitorVisit(string $role = 'scientific visitor'): array
     {
         $now = now();
         $brandId = DB::table('brands')->insertGetId([
@@ -131,8 +186,8 @@ class VisitInventoryReconciliationTest extends TestCase
             'password' => 'password',
             'status' => 'active',
         ]);
-        Role::findOrCreate('scientific visitor', 'web');
-        $user->assignRole('scientific visitor');
+        Role::findOrCreate($role, 'web');
+        $user->assignRole($role);
 
         $doctorId = DB::table('doctors')->insertGetId([
             'public_id' => (string) Str::ulid(),
@@ -191,6 +246,12 @@ class VisitInventoryReconciliationTest extends TestCase
         ]);
 
         return compact('visitId', 'inventoryId', 'transferId', 'batchId', 'sampleId') + [
+            'user_id' => $user->id,
+            'employee_public_id' => DB::table('employees')->where('id', $employeeId)->value('public_id'),
+            'batch_public_id' => DB::table('inventory_batches')->where('id', $batchId)->value('public_id'),
+            'doctor_public_id' => DB::table('doctors')->where('id', $doctorId)->value('public_id'),
+            'product_public_id' => DB::table('products')->where('id', $productId)->value('public_id'),
+            'product_id' => $productId,
             'visit_id' => $visitId,
             'inventory_id' => $inventoryId,
             'transfer_id' => $transferId,
