@@ -74,7 +74,7 @@ class ScientificVisitorInventoryController extends Controller
         CreateScientificVisitorInventoryAction $action
     ): JsonResponse {
         return response()->json(new ScientificVisitorInventoryResource(
-            $action->execute($request->validated())
+            $action->execute($request->validated(), $request->user())
         ), 201);
     }
 
