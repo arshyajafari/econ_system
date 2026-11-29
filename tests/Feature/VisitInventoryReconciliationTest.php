@@ -97,7 +97,7 @@ class VisitInventoryReconciliationTest extends TestCase
             'quantity' => 1,
             'received_at' => now()->toDateString(),
             'description' => 'Admin scientific inventory test',
-        ]);
+        ], User::query()->findOrFail($ids['user_id']));
 
         $this->assertDatabaseHas('scientific_visitor_inventories', [
             'id' => $ids['inventory_id'],
