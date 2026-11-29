@@ -8,18 +8,25 @@ use App\Models\Employee;
 use App\Models\InventoryBatch;
 use App\Models\InventoryMovement;
 use App\Models\ScientificVisitorInventory;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 
 class CreateScientificVisitorInventoryAction
 {
-    public function execute(array $data): ScientificVisitorInventory
+    public function execute(array $data, User $actor): ScientificVisitorInventory
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $actor) {
             $receivedAt = isset($data['received_at']) ? Carbon::parse($data['received_at'])->startOfDay() : now();
             $employee = Employee::query()
                 ->where('public_id', $data['employee_id'])
-                ->whereHas('user', fn ($q) => $q->whereHas('roles', fn ($roles) => $roles->whereIn('name', ['scientific visitor', 'admin'])))
+                ->whereHas('user', function ($query) use ($actor) {
+                    $query->whereHas('roles', fn ($roles) => $roles->where('name', 'scientific visitor'));
+
+                    if ($actor->hasRole('admin') && $actor->employee?->id) {
+                        $query->orWhere('id', $actor->id);
+                    }
+                })
                 ->firstOrFail();
 
             $batch = InventoryBatch::query()
