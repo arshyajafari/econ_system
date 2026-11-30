@@ -9,8 +9,7 @@ class PharmacyGiftDeliveryResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $this->loadMissing(['employee', 'customer', 'product']);
-
+        $this->loadMissing(['employee', 'customer', 'product', 'reviewer']);
         return [
             'id' => $this->public_id,
             'employee' => [
@@ -29,6 +28,13 @@ class PharmacyGiftDeliveryResource extends JsonResource
             'quantity' => $this->quantity,
             'delivered_at' => $this->delivered_at?->toISOString(),
             'description' => $this->description,
+            'status' => $this->status,
+            'reviewer' => $this->reviewer ? [
+                'id' => $this->reviewer->id,
+                'name' => trim(($this->reviewer->employee?->first_name ?? '') . ' ' . ($this->reviewer->employee?->last_name ?? '')),
+            ] : null,
+            'reviewed_at' => $this->reviewed_at?->toISOString(),
+            'review_note' => $this->review_note,
             'created_at' => $this->created_at?->toISOString(),
         ];
     }
