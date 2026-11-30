@@ -21,10 +21,11 @@ class DeleteScientificVisitorInventoryTransferAction
             if (!$transfer) throw new BusinessRuleException('ردیف تحویل پیدا نشد.');
             $active = (int) $transfer->quantity - (int) $transfer->returned_quantity;
             $used = (int) $transfer->used_quantity;
-            if ($used < 0 || $active < $used) {
+            $giftUsed = (int) $transfer->gift_used_quantity;
+            if ($used < 0 || $giftUsed < 0 || $active < $used + $giftUsed) {
                 throw new BusinessRuleException('سوابق مصرف و برگشت این تحویل ناسازگار است؛ حذف متوقف شد تا موجودی انبار اشتباه نشود.');
             }
-            $returnable = $active - $used;
+            $returnable = $active - $used - $giftUsed;
             if ($returnable > 0) {
                 $batch = InventoryBatch::query()->lockForUpdate()->findOrFail($transfer->inventory_batch_id);
                 $batch->quantity += $returnable;
@@ -38,7 +39,7 @@ class DeleteScientificVisitorInventoryTransferAction
             $ledger->received_quantity = max(0, (int) $ledger->received_quantity - $returnable);
             $ledger->save();
 
-            if ($used > 0) {
+            if ($used > 0 || $giftUsed > 0) {
                 // Keep the transfer row as audit history; only its consumed quantity remains active.
                 DB::table('scientific_visitor_inventory_transfers')->where('id', $transferId)->update([
                     'returned_quantity' => (int) $transfer->returned_quantity + $returnable,
