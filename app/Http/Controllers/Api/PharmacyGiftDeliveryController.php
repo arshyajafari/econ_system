@@ -19,6 +19,30 @@ class PharmacyGiftDeliveryController extends Controller
         abort_unless($request->user()?->employee, 403, 'حساب کارمند برای کاربر فعلی تعریف نشده است.');
     }
 
+    public function pharmacies(Request $request): JsonResponse
+    {
+        $this->authorizeGiftWorkflow($request);
+
+        $search = trim((string) $request->query('search', ''));
+        $pharmacies = Customer::query()
+            ->where('type', CustomerType::PHARMACY->value)
+            ->where('status', 'active')
+            ->when($search !== '', fn ($query) => $query->search($search))
+            ->orderBy('customer_name')
+            ->limit(20)
+            ->get(['public_id', 'code', 'customer_name', 'national_code', 'phone_number', 'telephone_number'])
+            ->map(fn (Customer $customer) => [
+                'id' => $customer->public_id,
+                'code' => $customer->code,
+                'customer_name' => $customer->customer_name,
+                'national_code' => $customer->national_code,
+                'phone_number' => $customer->phone_number,
+                'telephone_number' => $customer->telephone_number,
+            ]);
+
+        return response()->json(['data' => $pharmacies]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $this->authorizeGiftWorkflow($request);
