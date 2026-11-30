@@ -32,7 +32,16 @@ class CreatePharmacyGiftDeliveryAction
         $recipientName = trim((string) ($data['recipient_name'] ?? ''));
         $recipientRole = $data['recipient_role'] ?? null;
 
+        $isLegacyPayload = !array_key_exists('center_type', $data);
         $operationId = trim((string) $data['client_operation_id']);
+        $legacyRequestHash = $isLegacyPayload ? hash('sha256', json_encode([
+            'employee_id' => $employee->public_id,
+            'customer_id' => $data['customer_id'],
+            'product_id' => $data['product_id'],
+            'quantity' => (int) $data['quantity'],
+            'delivered_at' => $data['delivered_at'],
+            'description' => $data['description'] ?? null,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) : null;
         $requestHash = hash('sha256', json_encode([
             'employee_id' => $employee->public_id,
             'center_type' => $centerType,
@@ -49,7 +58,7 @@ class CreatePharmacyGiftDeliveryAction
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return DB::transaction(function () use (
-            $data, $employee, $operationId, $requestHash, $centerType, $centerSource,
+            $data, $employee, $operationId, $requestHash, $legacyRequestHash, $centerType, $centerSource,
             $deliveredOn, $customerPublicId, $doctorPublicId, $manualCenterName,
             $recipientName, $recipientRole
         ) {
@@ -59,7 +68,8 @@ class CreatePharmacyGiftDeliveryAction
                 ->first();
 
             if ($existing) {
-                if (!hash_equals((string) $existing->request_hash, $requestHash)) {
+                if (!hash_equals((string) $existing->request_hash, $requestHash)
+                    && ($legacyRequestHash === null || !hash_equals((string) $existing->request_hash, $legacyRequestHash))) {
                     throw new BusinessRuleException('شناسه عملیات قبلاً با اطلاعات متفاوت استفاده شده است.');
                 }
                 return $existing->fresh(['employee', 'customer', 'doctor', 'product']);
@@ -106,7 +116,8 @@ class CreatePharmacyGiftDeliveryAction
                 ->lockForUpdate()
                 ->first();
             if ($existing) {
-                if (!hash_equals((string) $existing->request_hash, $requestHash)) {
+                if (!hash_equals((string) $existing->request_hash, $requestHash)
+                    && ($legacyRequestHash === null || !hash_equals((string) $existing->request_hash, $legacyRequestHash))) {
                     throw new BusinessRuleException('شناسه عملیات قبلاً با اطلاعات متفاوت استفاده شده است.');
                 }
                 return $existing->fresh(['employee', 'customer', 'doctor', 'product']);
