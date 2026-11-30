@@ -30,6 +30,10 @@ return new class extends Migration {
 
     public function down(): void
     {
+        if (DB::table('pharmacy_gift_deliveries')->whereNull('customer_id')->exists()) {
+            throw new RuntimeException('Cannot roll back gift center fields while doctor/manual gift records exist.');
+        }
+
         Schema::table('pharmacy_gift_deliveries', function (Blueprint $table) {
             $table->dropIndex(['center_type', 'delivered_on']);
             $table->dropForeign(['doctor_id']);
