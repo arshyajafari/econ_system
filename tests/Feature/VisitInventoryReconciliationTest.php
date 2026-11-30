@@ -226,6 +226,80 @@ class VisitInventoryReconciliationTest extends TestCase
         ]);
     }
 
+
+    public function test_approving_a_gift_request_keeps_the_reserved_quantity_consumed(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+        $user = User::query()->findOrFail($ids['user_id']);
+        $customerId = DB::table('customers')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'code' => 'CUS-' . Str::upper(Str::random(8)),
+            'customer_name' => 'Gift approval pharmacy',
+            'type' => 'pharmacy',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $delivery = app(CreatePharmacyGiftDeliveryAction::class)->execute([
+            'customer_id' => DB::table('customers')->where('id', $customerId)->value('public_id'),
+            'product_id' => $ids['product_public_id'],
+            'quantity' => 1,
+            'delivered_at' => now()->format('Y-m-d H:i:s'),
+            'client_operation_id' => 'gift-approve-' . Str::lower(Str::random(12)),
+        ], $user);
+
+        $approved = app(ReviewPharmacyGiftDeliveryAction::class)->approve($delivery, $user);
+
+        $this->assertSame('approved', $approved->status);
+        $this->assertSame($user->id, $approved->reviewed_by_user_id);
+        $this->assertDatabaseHas('scientific_visitor_inventories', [
+            'id' => $ids['inventory_id'],
+            'used_quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('scientific_visitor_inventory_transfers', [
+            'id' => $ids['transfer_id'],
+            'gift_used_quantity' => 1,
+        ]);
+    }
+
+    public function test_rejecting_a_gift_request_releases_its_reserved_inventory_once(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+        $user = User::query()->findOrFail($ids['user_id']);
+        $customerId = DB::table('customers')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'code' => 'CUS-' . Str::upper(Str::random(8)),
+            'customer_name' => 'Gift rejection pharmacy',
+            'type' => 'pharmacy',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $delivery = app(CreatePharmacyGiftDeliveryAction::class)->execute([
+            'customer_id' => DB::table('customers')->where('id', $customerId)->value('public_id'),
+            'product_id' => $ids['product_public_id'],
+            'quantity' => 1,
+            'delivered_at' => now()->format('Y-m-d H:i:s'),
+            'client_operation_id' => 'gift-reject-' . Str::lower(Str::random(12)),
+        ], $user);
+
+        $reviewer = app(ReviewPharmacyGiftDeliveryAction::class);
+        $rejected = $reviewer->reject($delivery, $user, 'Test rejection');
+        $reviewer->reject($delivery, $user, 'Test rejection');
+
+        $this->assertSame('rejected', $rejected->status);
+        $this->assertSame('Test rejection', $rejected->review_note);
+        $this->assertDatabaseHas('scientific_visitor_inventories', [
+            'id' => $ids['inventory_id'],
+            'used_quantity' => 2,
+        ]);
+        $this->assertDatabaseHas('scientific_visitor_inventory_transfers', [
+            'id' => $ids['transfer_id'],
+            'used_quantity' => 2,
+            'gift_used_quantity' => 0,
+        ]);
+    }
+
     private function createScientificVisitorVisit(string $role = 'scientific visitor'): array
     {
         $now = now();
