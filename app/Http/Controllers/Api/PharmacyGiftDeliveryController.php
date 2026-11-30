@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\PharmacyGiftDelivery\CreatePharmacyGiftDeliveryAction;
-use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PharmacyGiftDelivery\StorePharmacyGiftDeliveryRequest;
 use App\Http\Resources\PharmacyGiftDeliveryResource;
 use App\Models\PharmacyGiftDelivery;
+use App\Models\Customer;
+use App\Enums\CustomerType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
