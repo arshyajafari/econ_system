@@ -119,9 +119,15 @@ class PharmacyGiftDeliveryController extends Controller
 
     public function export(Request $request)
     {
-        $this->authorizeAdmin($request);
+        $user = $request->user();
+        $employeeId = null;
+        if (!$user?->hasRole('admin')) {
+            $this->authorizeGiftWorkflow($request);
+            $employeeId = (int) $user->employee->id;
+        }
+
         $filename = 'pharmacy-gift-deliveries-' . now('Asia/Tehran')->format('Ymd-His') . '.xlsx';
-        return Excel::download(new PharmacyGiftDeliveriesExport(), $filename);
+        return Excel::download(new PharmacyGiftDeliveriesExport($employeeId), $filename);
     }
 
     public function approve(Request $request, string $giftId, ReviewPharmacyGiftDeliveryAction $action): JsonResponse
