@@ -46,7 +46,7 @@ class CreatePharmacyGiftDeliveryAction
                 if (!hash_equals((string) $existing->request_hash, $requestHash)) {
                     throw new BusinessRuleException('شناسه عملیات قبلاً با اطلاعات متفاوت استفاده شده است.');
                 }
-                return $existing->fresh(PharmacyGiftDelivery::DEFAULT_RELATIONS);
+                return $existing->fresh(['employee', 'customer', 'product']);
             }
 
             $customer = Customer::query()
