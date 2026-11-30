@@ -38,7 +38,8 @@ class UpdateScientificVisitorInventoryAction
             $activeTransferred = (int) $transfers->sum(
                 fn ($transfer) => (int) $transfer->quantity - (int) $transfer->returned_quantity
             );
-            $allocatedUsed = (int) $transfers->sum('used_quantity');
+            $allocatedUsed = (int) $transfers->sum('used_quantity')
+                + (int) $transfers->sum('gift_used_quantity');
             $isFullyTracked = $activeTransferred === $oldQuantity && $allocatedUsed === $usedQuantity;
 
             if ($newQuantity !== $oldQuantity && !$isFullyTracked) {
@@ -97,7 +98,7 @@ class UpdateScientificVisitorInventoryAction
 
                 foreach ($reverseTransfers as $transfer) {
                     $activeQuantity = (int) $transfer->quantity - (int) $transfer->returned_quantity;
-                    $returnable = $activeQuantity - (int) $transfer->used_quantity;
+                    $returnable = $activeQuantity - (int) $transfer->used_quantity - (int) $transfer->gift_used_quantity;
                     if ($returnable <= 0) {
                         continue;
                     }
