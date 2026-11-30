@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\PharmacyGiftDelivery\CreatePharmacyGiftDeliveryAction;
+use App\Actions\PharmacyGiftDelivery\ReviewPharmacyGiftDeliveryAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PharmacyGiftDelivery\StorePharmacyGiftDeliveryRequest;
 use App\Http\Resources\PharmacyGiftDeliveryResource;
@@ -20,10 +21,14 @@ class PharmacyGiftDeliveryController extends Controller
         abort_unless($request->user()?->employee, 403, 'حساب کارمند برای کاربر فعلی تعریف نشده است.');
     }
 
+    private function authorizeAdmin(Request $request): void
+    {
+        abort_unless($request->user()?->hasRole('admin'), 403);
+    }
+
     public function pharmacies(Request $request): JsonResponse
     {
         $this->authorizeGiftWorkflow($request);
-
         $search = trim((string) $request->query('search', ''));
         $pharmacies = Customer::query()
             ->where('type', CustomerType::PHARMACY->value)
@@ -40,21 +45,38 @@ class PharmacyGiftDeliveryController extends Controller
                 'phone_number' => $customer->phone_number,
                 'telephone_number' => $customer->telephone_number,
             ]);
-
         return response()->json(['data' => $pharmacies]);
     }
 
     public function index(Request $request): JsonResponse
     {
         $this->authorizeGiftWorkflow($request);
-
         $page = PharmacyGiftDelivery::query()
-            ->with(['employee', 'customer', 'product'])
+            ->with(['employee', 'customer', 'product', 'reviewer'])
             ->where('employee_id', $request->user()->employee->id)
-            ->orderByDesc('delivered_at')
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(min(max((int) $request->query('per_page', 20), 1), 100));
+        return response()->json([
+            'data' => PharmacyGiftDeliveryResource::collection($page->items()),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+                'per_page' => $page->perPage(),
+            ],
+        ]);
+    }
 
+    public function pending(Request $request): JsonResponse
+    {
+        $this->authorizeAdmin($request);
+        $page = PharmacyGiftDelivery::query()
+            ->with(['employee', 'customer', 'product'])
+            ->where('status', PharmacyGiftDelivery::STATUS_PENDING)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->paginate(min(max((int) $request->query('per_page', 50), 1), 100));
         return response()->json([
             'data' => PharmacyGiftDeliveryResource::collection($page->items()),
             'meta' => [
@@ -72,7 +94,25 @@ class PharmacyGiftDeliveryController extends Controller
     ): JsonResponse {
         $this->authorizeGiftWorkflow($request);
         $delivery = $action->execute($request->validated(), $request->user());
-
         return response()->json(new PharmacyGiftDeliveryResource($delivery), 201);
+    }
+
+    public function approve(Request $request, string $giftId, ReviewPharmacyGiftDeliveryAction $action): JsonResponse
+    {
+        $this->authorizeAdmin($request);
+        $delivery = PharmacyGiftDelivery::query()->where('public_id', $giftId)->firstOrFail();
+        return response()->json(new PharmacyGiftDeliveryResource(
+            $action->approve($delivery, $request->user())
+        ));
+    }
+
+    public function reject(Request $request, string $giftId, ReviewPharmacyGiftDeliveryAction $action): JsonResponse
+    {
+        $this->authorizeAdmin($request);
+        $delivery = PharmacyGiftDelivery::query()->where('public_id', $giftId)->firstOrFail();
+        $data = $request->validate(['review_note' => ['nullable', 'string', 'max:1000']]);
+        return response()->json(new PharmacyGiftDeliveryResource(
+            $action->reject($delivery, $request->user(), $data['review_note'] ?? null)
+        ));
     }
 }
