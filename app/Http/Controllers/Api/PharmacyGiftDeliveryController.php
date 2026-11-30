@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Actions\PharmacyGiftDelivery\CreatePharmacyGiftDeliveryAction;
 use App\Actions\PharmacyGiftDelivery\ReviewPharmacyGiftDeliveryAction;
 use App\Enums\CustomerType;
+use App\Exports\PharmacyGiftDeliveriesExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PharmacyGiftDelivery\StorePharmacyGiftDeliveryRequest;
 use App\Http\Resources\PharmacyGiftDeliveryResource;
@@ -12,6 +13,7 @@ use App\Models\Customer;
 use App\Models\PharmacyGiftDelivery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PharmacyGiftDeliveryController extends Controller
 {
@@ -112,6 +114,14 @@ class PharmacyGiftDeliveryController extends Controller
         $this->authorizeGiftWorkflow($request);
         $delivery = $action->execute($request->validated(), $request->user());
         return response()->json(new PharmacyGiftDeliveryResource($delivery), 201);
+    }
+
+
+    public function export(Request $request)
+    {
+        $this->authorizeAdmin($request);
+        $filename = 'pharmacy-gift-deliveries-' . now('Asia/Tehran')->format('Ymd-His') . '.xlsx';
+        return Excel::download(new PharmacyGiftDeliveriesExport(), $filename);
     }
 
     public function approve(Request $request, string $giftId, ReviewPharmacyGiftDeliveryAction $action): JsonResponse
