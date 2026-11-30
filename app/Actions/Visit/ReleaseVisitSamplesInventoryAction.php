@@ -20,7 +20,9 @@ class ReleaseVisitSamplesInventoryAction
         $visit->loadMissing('employee.user');
 
         $owner = $visit->employee;
-        if (!$owner?->user?->hasRole('scientific visitor')) {
+        $isScientificVisitor = $owner?->user?->hasRole('scientific visitor') ?? false;
+        $isAdmin = $owner?->user?->hasRole('admin') ?? false;
+        if (!$isScientificVisitor && !$isAdmin) {
             return;
         }
 
@@ -32,6 +34,12 @@ class ReleaseVisitSamplesInventoryAction
                 ->where('product_id', $sample->product_id)
                 ->lockForUpdate()
                 ->first();
+
+            if (!$inventory && $isAdmin) {
+                // Admin samples created without an allocated scientific inventory
+                // follow the legacy workflow and therefore have nothing to release.
+                continue;
+            }
 
             if (!$inventory || (int) $inventory->used_quantity < (int) $sample->quantity) {
                 throw new BusinessRuleException(

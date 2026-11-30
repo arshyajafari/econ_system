@@ -31,9 +31,10 @@ class UpdateScientificVisitorInventoryTransferAction
             $quantity = (int) $transfer->quantity;
             $returned = (int) $transfer->returned_quantity;
             $used = (int) $transfer->used_quantity;
+            $giftUsed = (int) $transfer->gift_used_quantity;
             $oldActive = $quantity - $returned;
 
-            if ($quantity < 0 || $returned < 0 || $returned > $quantity || $used < 0 || $used > $oldActive) {
+            if ($quantity < 0 || $returned < 0 || $returned > $quantity || $used < 0 || $giftUsed < 0 || $used + $giftUsed > $oldActive) {
                 throw new BusinessRuleException('سوابق این ردیف تحویل ناسازگار است؛ ویرایش برای جلوگیری از خطای انبار متوقف شد.');
             }
 
@@ -49,6 +50,7 @@ class UpdateScientificVisitorInventoryTransferAction
                 $rowQuantity = (int) $row->quantity;
                 $rowReturned = (int) $row->returned_quantity;
                 $rowUsed = (int) $row->used_quantity;
+                $rowGiftUsed = (int) $row->gift_used_quantity;
                 $rowActive = $rowQuantity - $rowReturned;
 
                 if (
@@ -56,7 +58,8 @@ class UpdateScientificVisitorInventoryTransferAction
                     $rowReturned < 0 ||
                     $rowReturned > $rowQuantity ||
                     $rowUsed < 0 ||
-                    $rowUsed > $rowActive
+                    $rowGiftUsed < 0 ||
+                    $rowUsed + $rowGiftUsed > $rowActive
                 ) {
                     throw new BusinessRuleException('سوابق یکی از بچ‌های تحویلی نامعتبر است؛ هیچ تغییری در انبار اعمال نشد.');
                 }
@@ -76,8 +79,8 @@ class UpdateScientificVisitorInventoryTransferAction
             }
 
             $newActiveQuantity = (int) $data['quantity'];
-            if ($newActiveQuantity < $used) {
-                throw new BusinessRuleException("تعداد تحویل نمی‌تواند کمتر از مصرف این بچ ({$used}) باشد.");
+            if ($newActiveQuantity < $used + $giftUsed) {
+                throw new BusinessRuleException('تعداد تحویل نمی‌تواند کمتر از مجموع مصرف نمونه و هدیه این بچ باشد.');
             }
 
             $delta = $newActiveQuantity - $oldActive;
@@ -124,7 +127,7 @@ class UpdateScientificVisitorInventoryTransferAction
                 $ledger->last_received_at = now();
             } elseif ($delta < 0) {
                 $return = abs($delta);
-                $returnable = $oldActive - $used;
+                $returnable = $oldActive - $used - $giftUsed;
 
                 $aggregateAvailable = $ledgerReceived - $ledgerUsed;
                 $safeReturnable = min($returnable, $aggregateAvailable);

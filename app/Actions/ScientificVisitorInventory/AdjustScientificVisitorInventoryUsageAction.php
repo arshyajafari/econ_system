@@ -37,7 +37,8 @@ class AdjustScientificVisitorInventoryUsageAction
         $activeTransferred = (int) $transfers->sum(
             fn ($transfer) => (int) $transfer->quantity - (int) $transfer->returned_quantity
         );
-        $allocatedUsed = (int) $transfers->sum('used_quantity');
+        $allocatedUsed = (int) $transfers->sum('used_quantity')
+            + (int) $transfers->sum('gift_used_quantity');
         $isFullyTracked = $activeTransferred === (int) $inventory->received_quantity
             && $allocatedUsed === $currentUsed;
 
@@ -50,7 +51,8 @@ class AdjustScientificVisitorInventoryUsageAction
             foreach ($ordered as $transfer) {
                 $activeQuantity = (int) $transfer->quantity - (int) $transfer->returned_quantity;
                 $used = (int) $transfer->used_quantity;
-                $capacity = $delta > 0 ? $activeQuantity - $used : $used;
+                $giftUsed = (int) $transfer->gift_used_quantity;
+                $capacity = $delta > 0 ? $activeQuantity - $used - $giftUsed : $used;
                 if ($capacity <= 0) {
                     continue;
                 }
