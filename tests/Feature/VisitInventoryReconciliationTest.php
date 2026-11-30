@@ -299,6 +299,65 @@ class VisitInventoryReconciliationTest extends TestCase
         ]);
     }
 
+
+    public function test_gift_delivery_can_be_linked_to_a_doctor_and_keeps_recipient_details(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+        $user = User::query()->findOrFail($ids['user_id']);
+        $delivery = app(CreatePharmacyGiftDeliveryAction::class)->execute([
+            'center_type' => 'doctor',
+            'center_source' => 'system',
+            'doctor_id' => $ids['doctor_public_id'],
+            'recipient_name' => 'Test Recipient',
+            'recipient_role' => 'secretary',
+            'product_id' => $ids['product_public_id'],
+            'quantity' => 1,
+            'delivered_on' => now()->toDateString(),
+            'client_operation_id' => 'gift-doctor-' . Str::lower(Str::random(12)),
+        ], $user);
+
+        $this->assertDatabaseHas('pharmacy_gift_deliveries', [
+            'id' => $delivery->id,
+            'customer_id' => null,
+            'doctor_id' => DB::table('doctors')->where('public_id', $ids['doctor_public_id'])->value('id'),
+            'center_type' => 'doctor',
+            'center_source' => 'system',
+            'recipient_name' => 'Test Recipient',
+            'recipient_role' => 'secretary',
+            'delivered_on' => now()->toDateString(),
+            'delivered_at' => now()->toDateString() . ' 00:00:00',
+        ]);
+    }
+
+    public function test_gift_delivery_can_be_recorded_for_a_manual_center_without_a_customer_or_doctor_link(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+        $user = User::query()->findOrFail($ids['user_id']);
+        $delivery = app(CreatePharmacyGiftDeliveryAction::class)->execute([
+            'center_type' => 'doctor',
+            'center_source' => 'manual',
+            'manual_center_name' => 'Manual Medical Center',
+            'recipient_name' => 'Office Secretary',
+            'recipient_role' => 'secretary',
+            'product_id' => $ids['product_public_id'],
+            'quantity' => 1,
+            'delivered_on' => now()->toDateString(),
+            'client_operation_id' => 'gift-manual-' . Str::lower(Str::random(12)),
+        ], $user);
+
+        $this->assertDatabaseHas('pharmacy_gift_deliveries', [
+            'id' => $delivery->id,
+            'customer_id' => null,
+            'doctor_id' => null,
+            'center_type' => 'doctor',
+            'center_source' => 'manual',
+            'manual_center_name' => 'Manual Medical Center',
+            'recipient_name' => 'Office Secretary',
+            'recipient_role' => 'secretary',
+            'delivered_on' => now()->toDateString(),
+        ]);
+    }
+
     private function createScientificVisitorVisit(string $role = 'scientific visitor'): array
     {
         $now = now();
