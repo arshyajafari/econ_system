@@ -2,7 +2,7 @@
 
 namespace App\Actions\PharmacyGiftDelivery;
 
-use App\Actions\ScientificVisitorInventory\AdjustScientificVisitorInventoryUsageAction;
+use App\Actions\ScientificVisitorInventory\AdjustScientificVisitorGiftUsageAction;
 use App\Enums\CustomerType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Customer;
@@ -74,7 +74,7 @@ class CreatePharmacyGiftDeliveryAction
                 throw new BusinessRuleException('موجودی تخصیص‌یافته این محصول برای تحویل هدیه کافی نیست.');
             }
 
-            app(AdjustScientificVisitorInventoryUsageAction::class)->execute($inventory, $quantity);
+            app(AdjustScientificVisitorGiftUsageAction::class)->execute($inventory, $quantity);
 
             return PharmacyGiftDelivery::query()->create([
                 'employee_id' => $employee->id,
