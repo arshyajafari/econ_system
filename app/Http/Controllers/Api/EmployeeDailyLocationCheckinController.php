@@ -1,15 +1,15 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\\Http\\Controllers\\Api;
 
-use App\Http\Controllers\Controller;
-use App\Http\Resources\EmployeeLocationResource;
-use App\Models\Employee;
-use App\Models\EmployeeLocation;
-use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+use App\\Http\\Controllers\\Controller;
+use App\\Http\\Resources\\EmployeeLocationResource;
+use App\\Models\\Employee;
+use App\\Models\\EmployeeLocation;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Carbon;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Validation\\ValidationException;
 
 class EmployeeDailyLocationCheckinController extends Controller
 {
@@ -43,7 +43,7 @@ class EmployeeDailyLocationCheckinController extends Controller
 
         $timezone = config('app.timezone', 'Asia/Tehran');
         $now = Carbon::now($timezone);
-        $checkin = DB::transaction(function () use ($employee, $data, $timezone, $now) {
+        $checkin = DB::transaction(function () use ($employee, $data, $now) {
             Employee::query()->whereKey($employee->id)->lockForUpdate()->firstOrFail();
 
             $replayed = EmployeeLocation::query()
@@ -88,7 +88,9 @@ class EmployeeDailyLocationCheckinController extends Controller
 
         $status = $checkin->wasRecentlyCreated ? 201 : 200;
 
-        return (new EmployeeLocationResource($checkin))->response()->setStatusCode($status);
+        return response()->json([
+            'data' => (new EmployeeLocationResource($checkin))->resolve($request),
+        ], $status);
     }
 
     public function index(Request $request)
