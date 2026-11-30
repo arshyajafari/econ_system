@@ -17,14 +17,17 @@ class StorePharmacyGiftDeliveryRequest extends CrudRequest
             'center_source' => ['nullable', Rule::in(['system', 'manual'])],
             'customer_id' => [
                 Rule::requiredIf($centerType === 'pharmacy' && $centerSource === 'system'),
+                Rule::prohibitedIf($centerType !== 'pharmacy' || $centerSource !== 'system'),
                 'nullable', 'string', 'exists:customers,public_id',
             ],
             'doctor_id' => [
                 Rule::requiredIf($centerType === 'doctor' && $centerSource === 'system'),
+                Rule::prohibitedIf($centerType !== 'doctor' || $centerSource !== 'system'),
                 'nullable', 'string', 'exists:doctors,public_id',
             ],
             'manual_center_name' => [
                 Rule::requiredIf($centerSource === 'manual'),
+                Rule::prohibitedIf($centerSource !== 'manual'),
                 'nullable', 'string', 'max:255',
             ],
             'recipient_name' => [
@@ -32,6 +35,7 @@ class StorePharmacyGiftDeliveryRequest extends CrudRequest
                 'nullable', 'string', 'max:160',
             ],
             'recipient_role' => [
+                Rule::requiredIf($this->has('center_type')),
                 'nullable', Rule::in(['doctor', 'secretary', 'pharmacy_manager', 'pharmacy_staff', 'other']),
             ],
             'product_id' => ['required', 'string', 'exists:products,public_id'],
