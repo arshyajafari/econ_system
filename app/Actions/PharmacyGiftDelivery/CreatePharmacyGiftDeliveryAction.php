@@ -16,10 +16,6 @@ class CreatePharmacyGiftDeliveryAction
 {
     public function execute(array $data, User $user): PharmacyGiftDelivery
     {
-        if (!$user->hasAnyRole(['scientific visitor', 'admin'])) {
-            throw new BusinessRuleException('ثبت درخواست هدیه برای این حساب مجاز نیست.');
-        }
-
         $employee = $user->employee;
         if (!$employee) {
             throw new BusinessRuleException('کاربر فعلی به کارمند متصل نیست.');
