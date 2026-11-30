@@ -40,18 +40,19 @@ class DeleteScientificVisitorInventoryAction
             foreach ($transfers as $transfer) {
                 $quantity = (int) $transfer->quantity;
                 $transferUsed = (int) $transfer->used_quantity;
+                $giftUsed = (int) $transfer->gift_used_quantity;
                 $returned = (int) $transfer->returned_quantity;
                 $active = $quantity - $returned;
 
-                if ($quantity < 0 || $transferUsed < 0 || $returned < 0
-                    || $returned > $quantity || $transferUsed > $active) {
+                if ($quantity < 0 || $transferUsed < 0 || $giftUsed < 0 || $returned < 0
+                    || $returned > $quantity || $transferUsed + $giftUsed > $active) {
                     throw new BusinessRuleException(
                         'سوابق یکی از بچ‌های تحویلی ناسازگار است؛ حذف انجام نشد تا موجودی انبار اصلی اشتباه نشود.'
                     );
                 }
 
                 $activeTransferred += $active;
-                $allocatedUsed += $transferUsed;
+                $allocatedUsed += $transferUsed + $giftUsed;
             }
 
             // Never return stock unless the source-batch ledger exactly matches
@@ -65,7 +66,7 @@ class DeleteScientificVisitorInventoryAction
 
             foreach ($transfers as $transfer) {
                 $activeQuantity = (int) $transfer->quantity - (int) $transfer->returned_quantity;
-                $returnableQuantity = $activeQuantity - (int) $transfer->used_quantity;
+                $returnableQuantity = $activeQuantity - (int) $transfer->used_quantity - (int) $transfer->gift_used_quantity;
 
                 if ($returnableQuantity <= 0) {
                     continue;
