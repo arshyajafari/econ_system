@@ -34,7 +34,7 @@ class ListScientificVisitorInventoryTransfersAction
             ->whereIn('t.scientific_visitor_inventory_id', $ledgerIds)
             ->select([
                 't.id as transfer_id', 't.scientific_visitor_inventory_id as ledger_id',
-                't.inventory_batch_id', 't.quantity', 't.used_quantity', 't.returned_quantity',
+                't.inventory_batch_id', 't.quantity', 't.used_quantity', 't.gift_used_quantity', 't.returned_quantity',
                 't.created_at', 't.updated_at', 'b.batch_number',
                 'p.public_id as product_public_id', 'p.code as product_code', 'p.title as product_title',
             ])->orderByDesc('t.created_at')->orderByDesc('t.id')->get();
@@ -48,7 +48,9 @@ class ListScientificVisitorInventoryTransfersAction
             if (!$ledger) continue;
 
             $active = max(0, (int) $transfer->quantity - (int) $transfer->returned_quantity);
-            $used = (int) $transfer->used_quantity;
+            $sampleUsed = (int) $transfer->used_quantity;
+            $giftUsed = (int) $transfer->gift_used_quantity;
+            $used = $sampleUsed + $giftUsed;
             $available = max(0, $active - $used);
             $trackedByLedger[$ledger->id]['received'] = ($trackedByLedger[$ledger->id]['received'] ?? 0) + $active;
             $trackedByLedger[$ledger->id]['used'] = ($trackedByLedger[$ledger->id]['used'] ?? 0) + $used;
@@ -65,6 +67,8 @@ class ListScientificVisitorInventoryTransfersAction
                 'product' => ['id' => $transfer->product_public_id, 'code' => $transfer->product_code, 'title' => $transfer->product_title, 'sale_price' => null],
                 'received_quantity' => $active,
                 'used_quantity' => $used,
+                'sample_used_quantity' => $sampleUsed,
+                'gift_used_quantity' => $giftUsed,
                 'available_quantity' => $available,
                 'last_received_at' => $createdAt,
                 'description' => $ledger->description,
