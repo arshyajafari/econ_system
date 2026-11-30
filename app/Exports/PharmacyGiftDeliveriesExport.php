@@ -27,7 +27,7 @@ class PharmacyGiftDeliveriesExport implements FromQuery, WithHeadings, WithMappi
     public function headings(): array
     {
         return [
-            'تاریخ تحویل', 'نوع مرکز', 'منبع ثبت مرکز', 'نام مرکز',
+            'تاریخ تحویل', 'نوع مرکز', 'منبع ثبت مرکز', 'نام مرکز', 'پزشک مرتبط',
             'نام گیرنده', 'سمت گیرنده', 'کارمند ثبت‌کننده',
             'محصول', 'کد محصول', 'تعداد', 'وضعیت', 'توضیحات',
             'بررسی‌کننده', 'تاریخ بررسی', 'یادداشت بررسی',
@@ -58,6 +58,7 @@ class PharmacyGiftDeliveriesExport implements FromQuery, WithHeadings, WithMappi
             $centerType === 'doctor' ? 'مطب / پزشک' : 'داروخانه',
             $centerSource === 'manual' ? 'دستی' : 'فهرست سیستم',
             $centerName,
+            $delivery->doctor ? trim($delivery->doctor->first_name . ' ' . $delivery->doctor->last_name) : null,
             $delivery->recipient_name,
             $roles[$delivery->recipient_role] ?? $delivery->recipient_role,
             $employeeName,
