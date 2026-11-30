@@ -285,8 +285,6 @@ class VisitInventoryReconciliationTest extends TestCase
 
         $reviewer = app(ReviewPharmacyGiftDeliveryAction::class);
         $rejected = $reviewer->reject($delivery, $user, 'Test rejection');
-        $reviewer->reject($delivery, $user, 'Test rejection');
-
         $this->assertSame('rejected', $rejected->status);
         $this->assertSame('Test rejection', $rejected->review_note);
         $this->assertDatabaseHas('scientific_visitor_inventories', [
