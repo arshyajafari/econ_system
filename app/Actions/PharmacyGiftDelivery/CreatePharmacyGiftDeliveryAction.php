@@ -10,7 +10,6 @@ use App\Models\PharmacyGiftDelivery;
 use App\Models\Product;
 use App\Models\ScientificVisitorInventory;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class CreatePharmacyGiftDeliveryAction
