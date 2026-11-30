@@ -65,6 +65,19 @@ class CreatePharmacyGiftDeliveryAction
                 ->lockForUpdate()
                 ->first();
 
+            // Re-check after acquiring the inventory lock. A concurrent retry with the same
+            // operation id may have completed while this request was waiting for the lock.
+            $existing = PharmacyGiftDelivery::query()
+                ->where('client_operation_id', $operationId)
+                ->lockForUpdate()
+                ->first();
+            if ($existing) {
+                if (!hash_equals((string) $existing->request_hash, $requestHash)) {
+                    throw new BusinessRuleException('شناسه عملیات قبلاً با اطلاعات متفاوت استفاده شده است.');
+                }
+                return $existing->fresh(['employee', 'customer', 'product']);
+            }
+
             $quantity = (int) $data['quantity'];
             if (!$inventory || $inventory->available_quantity < $quantity) {
                 throw new BusinessRuleException('موجودی تخصیص‌یافته این محصول برای درخواست هدیه کافی نیست.');
