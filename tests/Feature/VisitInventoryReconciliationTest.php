@@ -140,6 +140,51 @@ class VisitInventoryReconciliationTest extends TestCase
         ]);
     }
 
+    public function test_gift_delivery_consumes_the_current_employees_allocated_inventory_once(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+        $user = User::query()->findOrFail($ids['user_id']);
+        $now = now();
+        $customerId = DB::table('customers')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'code' => 'CUS-' . Str::upper(Str::random(8)),
+            'customer_name' => 'Gift delivery pharmacy',
+            'type' => 'pharmacy',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $payload = [
+            'customer_id' => DB::table('customers')->where('id', $customerId)->value('public_id'),
+            'product_id' => $ids['product_public_id'],
+            'quantity' => 1,
+            'delivered_at' => $now->format('Y-m-d H:i:s'),
+            'description' => 'Pharmacy gift test',
+            'client_operation_id' => 'gift-' . Str::lower(Str::random(16)),
+        ];
+
+        $delivery = app(CreatePharmacyGiftDeliveryAction::class)->execute($payload, $user);
+        $duplicate = app(CreatePharmacyGiftDeliveryAction::class)->execute($payload, $user);
+
+        $this->assertSame($delivery->id, $duplicate->id);
+        $this->assertDatabaseHas('pharmacy_gift_deliveries', [
+            'id' => $delivery->id,
+            'employee_id' => $ids['employee_id'],
+            'customer_id' => $customerId,
+            'product_id' => $ids['product_id'],
+            'quantity' => 1,
+        ]);
+        $this->assertDatabaseHas('scientific_visitor_inventories', [
+            'id' => $ids['inventory_id'],
+            'received_quantity' => 5,
+            'used_quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('scientific_visitor_inventory_transfers', [
+            'id' => $ids['transfer_id'],
+            'used_quantity' => 3,
+        ]);
+    }
+
     private function createScientificVisitorVisit(string $role = 'scientific visitor'): array
     {
         $now = now();
@@ -247,6 +292,7 @@ class VisitInventoryReconciliationTest extends TestCase
 
         return compact('visitId', 'inventoryId', 'transferId', 'batchId', 'sampleId') + [
             'user_id' => $user->id,
+            'employee_id' => $employeeId,
             'employee_public_id' => DB::table('employees')->where('id', $employeeId)->value('public_id'),
             'batch_public_id' => DB::table('inventory_batches')->where('id', $batchId)->value('public_id'),
             'doctor_public_id' => DB::table('doctors')->where('id', $doctorId)->value('public_id'),
