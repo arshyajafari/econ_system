@@ -4,7 +4,7 @@ use App\Http\Controllers\Api\EmployeeLocationController;
 use App\Http\Controllers\Api\EmployeeWorkSessionController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('employees/locations')->name('employees.locations.')->group(function () {
+Route::prefix('employees/locations')->name('employees.locations.')->group(function () {\n    Route::get('/check-ins/me', [EmployeeDailyLocationCheckinController::class, 'me'])->name('check-ins.me');\n    Route::post('/check-ins/me', [EmployeeDailyLocationCheckinController::class, 'store'])->middleware('throttle:6,1')->name('check-ins.store');\n    Route::get('/check-ins', [EmployeeDailyLocationCheckinController::class, 'index'])->name('check-ins.index');
     Route::get('/me/daily-point-count', [EmployeeLocationController::class, 'myDailyPointCount'])->name('me.daily-point-count');
     Route::get('/work-sessions', [EmployeeWorkSessionController::class, 'index'])->name('work-sessions.index');
     Route::get('/work-sessions/{sessionId}/locations', [EmployeeWorkSessionController::class, 'locations'])->name('work-sessions.locations');
