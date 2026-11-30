@@ -17,7 +17,7 @@ class DailyActivityReportTest extends TestCase
     public function test_employee_can_create_and_edit_own_activity_report_and_edit_is_audited(): void
     {
         // Keep this report inside its retention window regardless of the CI calendar date.
-        $this->travelTo(\Illuminate\\Support\\Carbon::parse('2026-11-10 12:00:00', 'Asia/Tehran'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-10 12:00:00', 'Asia/Tehran'));
         [$employee, $user, $token] = $this->createEmployeeUser('scientific visitor');
 
         $payload = [
