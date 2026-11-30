@@ -29,8 +29,8 @@ class PharmacyGiftDelivery extends BaseModel
     ];
 
     public function employee(): BelongsTo { return $this->belongsTo(Employee::class); }
-    public function customer(): BelongsTo { return $this->belongsTo(Customer::class); }
-    public function doctor(): BelongsTo { return $this->belongsTo(Doctor::class); }
+    public function customer(): BelongsTo { return $this->belongsTo(Customer::class)->withTrashed(); }
+    public function doctor(): BelongsTo { return $this->belongsTo(Doctor::class)->withTrashed(); }
     public function product(): BelongsTo { return $this->belongsTo(Product::class)->withTrashed(); }
     public function inventory(): BelongsTo { return $this->belongsTo(ScientificVisitorInventory::class, 'scientific_visitor_inventory_id'); }
     public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by_user_id'); }
