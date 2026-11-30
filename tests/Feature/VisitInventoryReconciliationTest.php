@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\ScientificVisitorInventory\CreateScientificVisitorInventoryAction;
 use App\Actions\PharmacyGiftDelivery\CreatePharmacyGiftDeliveryAction;
+use App\Actions\PharmacyGiftDelivery\CreatePharmacyGiftDeliveryAction;
 use App\Actions\Visit\CancelVisitAction;
 use App\Actions\Visit\CreateVisitWithSampleAction;
 use App\Actions\Visit\DeleteVisitAction;
@@ -182,7 +183,47 @@ class VisitInventoryReconciliationTest extends TestCase
         ]);
         $this->assertDatabaseHas('scientific_visitor_inventory_transfers', [
             'id' => $ids['transfer_id'],
-            'used_quantity' => 3,
+            'used_quantity' => 2,
+            'gift_used_quantity' => 1,
+        ]);
+    }
+
+    public function test_cancelling_a_visit_does_not_release_gift_consumption(): void
+    {
+        $ids = $this->createScientificVisitorVisit('admin');
+        $user = User::query()->findOrFail($ids['user_id']);
+        $now = now();
+        $customerId = DB::table('customers')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'code' => 'CUS-' . Str::upper(Str::random(8)),
+            'customer_name' => 'Gift isolation pharmacy',
+            'type' => 'pharmacy',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        app(CreatePharmacyGiftDeliveryAction::class)->execute([
+            'customer_id' => DB::table('customers')->where('id', $customerId)->value('public_id'),
+            'product_id' => $ids['product_public_id'],
+            'quantity' => 1,
+            'delivered_at' => $now->format('Y-m-d H:i:s'),
+            'client_operation_id' => 'gift-' . Str::lower(Str::random(16)),
+        ], $user);
+
+        app(CancelVisitAction::class)->execute(
+            Visit::query()->findOrFail($ids['visit_id']),
+            app(ReleaseVisitSamplesInventoryAction::class)
+        );
+
+        $this->assertDatabaseHas('scientific_visitor_inventories', [
+            'id' => $ids['inventory_id'],
+            'received_quantity' => 5,
+            'used_quantity' => 1,
+        ]);
+        $this->assertDatabaseHas('scientific_visitor_inventory_transfers', [
+            'id' => $ids['transfer_id'],
+            'used_quantity' => 0,
+            'gift_used_quantity' => 1,
         ]);
     }
 
