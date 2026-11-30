@@ -11,10 +11,15 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 class PharmacyGiftDeliveriesExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize
 {
+    public function __construct(private readonly ?int $employeeId = null)
+    {
+    }
+
     public function query(): Builder
     {
         return PharmacyGiftDelivery::query()
-            ->with(['employee', 'customer', 'doctor', 'product', 'reviewer'])
+            ->with(['employee', 'customer', 'doctor', 'product', 'reviewer.employee'])
+            ->when($this->employeeId !== null, fn (Builder $query) => $query->where('employee_id', $this->employeeId))
             ->orderByDesc('delivered_on')
             ->orderByDesc('id');
     }
