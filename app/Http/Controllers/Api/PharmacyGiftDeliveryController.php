@@ -17,7 +17,6 @@ class PharmacyGiftDeliveryController extends Controller
 {
     private function authorizeGiftWorkflow(Request $request): void
     {
-        abort_unless($request->user()?->hasAnyRole(['scientific visitor', 'admin']), 403);
         abort_unless($request->user()?->employee, 403, 'حساب کارمند برای کاربر فعلی تعریف نشده است.');
     }
 
@@ -46,6 +45,25 @@ class PharmacyGiftDeliveryController extends Controller
                 'telephone_number' => $customer->telephone_number,
             ]);
         return response()->json(['data' => $pharmacies]);
+    }
+
+
+    public function inventory(Request $request): JsonResponse
+    {
+        $this->authorizeGiftWorkflow($request);
+        $items = \App\Models\ScientificVisitorInventory::query()
+            ->with('product')
+            ->where('employee_id', $request->user()->employee->id)
+            ->get()
+            ->filter(fn ($inventory) => $inventory->available_quantity > 0 && $inventory->product)
+            ->map(fn ($inventory) => [
+                'id' => $inventory->product->public_id,
+                'code' => $inventory->product->code,
+                'title' => $inventory->product->title,
+                'available_quantity' => $inventory->available_quantity,
+            ])
+            ->values();
+        return response()->json(['data' => $items]);
     }
 
     public function index(Request $request): JsonResponse
