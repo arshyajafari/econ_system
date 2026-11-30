@@ -17,7 +17,7 @@ class CreatePharmacyGiftDeliveryAction
     public function execute(array $data, User $user): PharmacyGiftDelivery
     {
         if (!$user->hasAnyRole(['scientific visitor', 'admin'])) {
-            throw new BusinessRuleException('ثبت تحویل هدیه برای این حساب مجاز نیست.');
+            throw new BusinessRuleException('ثبت درخواست هدیه برای این حساب مجاز نیست.');
         }
 
         $employee = $user->employee;
@@ -71,9 +71,10 @@ class CreatePharmacyGiftDeliveryAction
 
             $quantity = (int) $data['quantity'];
             if (!$inventory || $inventory->available_quantity < $quantity) {
-                throw new BusinessRuleException('موجودی تخصیص‌یافته این محصول برای تحویل هدیه کافی نیست.');
+                throw new BusinessRuleException('موجودی تخصیص‌یافته این محصول برای درخواست هدیه کافی نیست.');
             }
 
+            // Reserve immediately so concurrent requests cannot overspend this employee's allocation.
             app(AdjustScientificVisitorGiftUsageAction::class)->execute($inventory, $quantity);
 
             return PharmacyGiftDelivery::query()->create([
@@ -86,6 +87,7 @@ class CreatePharmacyGiftDeliveryAction
                 'description' => $data['description'] ?? null,
                 'client_operation_id' => $operationId,
                 'request_hash' => $requestHash,
+                'status' => PharmacyGiftDelivery::STATUS_PENDING,
             ])->fresh(['employee', 'customer', 'product']);
         });
     }
