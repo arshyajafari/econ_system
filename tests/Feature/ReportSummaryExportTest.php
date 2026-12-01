@@ -16,12 +16,13 @@ class ReportSummaryExportTest extends TestCase
     public function test_user_with_report_permission_can_download_filtered_summary_excel(): void
     {
         $permission = Permission::findOrCreate('reports.view', 'web');
+        $dashboardPermission = Permission::findOrCreate('dashboard.view', 'web');
         $user = User::query()->create([
             'login' => 'report-export-' . Str::lower(Str::random(12)),
             'password' => 'test-password',
             'status' => 'active',
         ]);
-        $user->givePermissionTo($permission);
+        $user->givePermissionTo([$permission, $dashboardPermission]);
         $token = $user->createToken('report-export-test')->plainTextToken;
 
         Excel::fake();
