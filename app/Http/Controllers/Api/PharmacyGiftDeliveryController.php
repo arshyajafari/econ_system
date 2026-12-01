@@ -4,14 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\PharmacyGiftDelivery\CreatePharmacyGiftDeliveryAction;
 use App\Actions\PharmacyGiftDelivery\ReviewPharmacyGiftDeliveryAction;
+use App\Enums\CustomerType;
+use App\Exports\PharmacyGiftDeliveriesExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PharmacyGiftDelivery\StorePharmacyGiftDeliveryRequest;
 use App\Http\Resources\PharmacyGiftDeliveryResource;
-use App\Models\PharmacyGiftDelivery;
 use App\Models\Customer;
-use App\Enums\CustomerType;
+use App\Models\PharmacyGiftDelivery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PharmacyGiftDeliveryController extends Controller
 {
@@ -47,7 +49,6 @@ class PharmacyGiftDeliveryController extends Controller
         return response()->json(['data' => $pharmacies]);
     }
 
-
     public function inventory(Request $request): JsonResponse
     {
         $this->authorizeGiftWorkflow($request);
@@ -70,7 +71,7 @@ class PharmacyGiftDeliveryController extends Controller
     {
         $this->authorizeGiftWorkflow($request);
         $page = PharmacyGiftDelivery::query()
-            ->with(['employee', 'customer', 'product', 'reviewer'])
+            ->with(['employee', 'customer', 'doctor', 'product', 'reviewer'])
             ->where('employee_id', $request->user()->employee->id)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -90,7 +91,7 @@ class PharmacyGiftDeliveryController extends Controller
     {
         $this->authorizeAdmin($request);
         $page = PharmacyGiftDelivery::query()
-            ->with(['employee', 'customer', 'product'])
+            ->with(['employee', 'customer', 'doctor', 'product'])
             ->where('status', PharmacyGiftDelivery::STATUS_PENDING)
             ->orderBy('created_at')
             ->orderBy('id')
@@ -113,6 +114,20 @@ class PharmacyGiftDeliveryController extends Controller
         $this->authorizeGiftWorkflow($request);
         $delivery = $action->execute($request->validated(), $request->user());
         return response()->json(new PharmacyGiftDeliveryResource($delivery), 201);
+    }
+
+
+    public function export(Request $request)
+    {
+        $user = $request->user();
+        $employeeId = null;
+        if (!$user?->hasRole('admin')) {
+            $this->authorizeGiftWorkflow($request);
+            $employeeId = (int) $user->employee->id;
+        }
+
+        $filename = 'pharmacy-gift-deliveries-' . now('Asia/Tehran')->format('Ymd-His') . '.xlsx';
+        return Excel::download(new PharmacyGiftDeliveriesExport($employeeId), $filename);
     }
 
     public function approve(Request $request, string $giftId, ReviewPharmacyGiftDeliveryAction $action): JsonResponse
