@@ -9,6 +9,11 @@ Route::get('/dashboard', [
     'index',
 ])->name('dashboard.index');
 
+Route::get('/reports/summary/export', [
+    ReportController::class,
+    'export',
+])->name('reports.summary.export');
+
 Route::get('/reports/summary', [
     ReportController::class,
     'index',
